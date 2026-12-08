@@ -8,12 +8,18 @@ import YascribeProviders
 private final class OverviewHTTP: HTTPClient, @unchecked Sendable {
     private let lock = NSLock()
     private var requests: [[String: Any]] = []
-    var delay = false
+    private var held = false
+    /// Odpowiedź czeka, aż test wywoła `release()` — bez okna czasowego, które przy obciążeniu głównego aktora się zamyka.
+    var delay: Bool {
+        get { lock.withLock { held } }
+        set { lock.withLock { held = newValue } }
+    }
     var calls: [[String: Any]] { lock.withLock { requests } }
+    func release() { delay = false }
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         let body = try JSONSerialization.jsonObject(with: request.httpBody!) as! [String: Any]
         lock.withLock { requests.append(body) }
-        if delay { try await Task.sleep(for: .milliseconds(300)) }
+        while delay { try await Task.sleep(for: .milliseconds(5)) }
         let data = Data("{\"choices\":[{\"message\":{\"content\":\"The team reviewed a forecast.\"}}]}".utf8)
         return (data, HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
     }
@@ -84,9 +90,10 @@ private final class OverviewHTTP: HTTPClient, @unchecked Sendable {
     model.knownProviderIDs = { [provider.id] }
     model.clientFor = { _ in OpenAICompatibleClient(provider: provider, key: "test-fake-key", http: http) }
     let task = Task { await model.afterTranscription(sessionURL: session, runID: id, snapshot: snapshot, transcript: old) }
-    for _ in 0..<100 where http.calls.isEmpty { try await Task.sleep(for: .milliseconds(2)) }
+    for _ in 0..<1000 where http.calls.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
     #expect(http.calls.count == 1)
     try JSONFile.save(new, to: run.transcript)
+    http.release()
     await task.value
     #expect(store.readMeta().overview == nil)
 }
@@ -111,9 +118,10 @@ private final class OverviewHTTP: HTTPClient, @unchecked Sendable {
     model.knownProviderIDs = { [provider.id] }
     model.clientFor = { _ in OpenAICompatibleClient(provider: provider, key: "test-fake-key", http: http) }
     let task = Task { await model.afterTranscription(sessionURL: session, runID: id, snapshot: snapshot, transcript: raw) }
-    for _ in 0..<100 where http.calls.isEmpty { try await Task.sleep(for: .milliseconds(2)) }
+    for _ in 0..<1000 where http.calls.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
     #expect(http.calls.count == 1)
     try JSONFile.save(CorrectedTranscript(transcript: changed, model: "correction", batches: 1, failedBatches: 0, rejectedLines: 0), to: run.corrected)
+    http.release()
     await task.value
     #expect(store.readMeta().overview == nil)
 }
@@ -140,10 +148,11 @@ private final class OverviewHTTP: HTTPClient, @unchecked Sendable {
     model.presetFor = { _ in preset }
     model.clientFor = { _ in OpenAICompatibleClient(provider: provider, key: "test-fake-key", http: http) }
     model.generateOverview(item)
-    for _ in 0..<100 where http.calls.isEmpty { try await Task.sleep(for: .milliseconds(2)) }
+    for _ in 0..<1000 where http.calls.isEmpty { try await Task.sleep(for: .milliseconds(5)) }
     #expect(http.calls.count == 1)
     try JSONFile.save(CorrectedTranscript(transcript: after, model: "correction", batches: 1, failedBatches: 0, rejectedLines: 0), to: run.corrected)
-    for _ in 0..<200 where model.isTitling(item.id) { try await Task.sleep(for: .milliseconds(5)) }
+    http.release()
+    for _ in 0..<2000 where model.isTitling(item.id) { try await Task.sleep(for: .milliseconds(5)) }
     #expect(!model.isTitling(item.id))
     #expect(NotesStore(session: session).readMeta().overview == nil)
 }
