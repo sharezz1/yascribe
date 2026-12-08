@@ -1177,3 +1177,8 @@
 "Rule: call app %@" = "Reguła: aplikacja rozmowy %@";
 "⚠ Auto language, check it before you start" = "⚠ Język Auto, sprawdź go przed startem";
 "Preset %@: %@" = "Preset %@: %@";
+"Delete preset…" = "Usuń preset…";
+"Delete preset" = "Usuń preset";
+"this preset" = "ten preset";
+"Recorded meetings keep their transcripts and notes." = "Nagrane spotkania zachowają transkrypcje i notatki.";
+"Keep at least one preset." = "Zostaw co najmniej jeden preset.";

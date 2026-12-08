@@ -978,6 +978,17 @@ final class AppModel {
         }
     }
 
+    /// Usuwa preset; `nil` = usunięto, tekst = powód. Nagrania trzymają własną kopię (`preset.json`), więc nic nie tracą.
+    /// Ostatni zostaje, bo bez presetu nie da się nagrywać. Domyślny przechodzi na pierwszy z listy, ręczny wybór wraca do domyślnego.
+    func deletePreset(_ id: UUID) -> String? {
+        guard presets.presets.count > 1 else { return String(localized: "Keep at least one preset.") }
+        presets.presets.removeAll { $0.id == id }
+        if settings.defaultPresetID == id { settings.defaultPresetID = presets.presets.first?.id }
+        if activePresetID == id { activePresetID = nil }
+        autoPreset.clearContext()  // dopasowanie mogło wskazywać usunięty preset
+        return save() ? nil : lastError
+    }
+
     /// Kolejność listy to priorytet reguł, więc przesunięcie od razu zapisuje nowy porządek.
     func movePreset(_ id: UUID, by offset: Int) {
         guard let from = presets.presets.firstIndex(where: { $0.id == id }) else { return }
