@@ -86,14 +86,18 @@ public enum SpeakerLabels {
     public static let minPartWords = 2
 
     /// Podział wypowiedzi `them` na granicach mówców według czasów słów (TASK-127); `[]` = bez podziału.
-    /// Bez znaczników słów (`approximateTiming`) nie dzielimy. Tekst tnie wyrównanie kluczy słów i tokenów, bo korekta, poprawka
+    /// Przy `approximateTiming` jednostką jest segment dostawcy (Voxtral: zdanie), a nie słowo: tniemy tylko na granicach
+    /// segmentów, a część może mieć jeden segment. Bez jednostek (cały fragment bez czasów) nie dzielimy.
+    /// Tekst tnie wyrównanie kluczy słów i tokenów, bo korekta, poprawka
     /// ręczna i Replacement zmieniają tylko `text`. Granica w środku zmienionego bloku tnie go proporcjonalnie, więc podział
     /// (i numeracja „Speaker N”) nie zależy od tekstu; bez podziału tylko, gdy tokenów jest mniej niż części.
     /// shortcut: tekst krótszy niż liczba części (np. ręczna poprawka do jednego słowa) zostaje w całości, więc numeracja
     /// „Speaker N” tej wypowiedzi zależy od tekstu, a `[[SN]]` liczy ją z surowego; zmienić, jeśli numery w notatce i widoku się rozjadą.
     static func split(_ u: Utterance, index: Int,
                       usable: (segments: [SpeakerDiarization.Segment], first: [String: Double])) -> [Utterance] {
-        guard u.speaker == .them, !u.approximateTiming, u.words.count >= 2 * minPartWords else { return [] }
+        // Segment to całe zdanie, nie drganie diaryzacji na pojedynczym słowie.
+        let minPart = u.approximateTiming ? 1 : minPartWords
+        guard u.speaker == .them, u.words.count >= 2 * minPart else { return [] }
         let (segments, first) = usable
         var keys = u.words.map { most(overlap($0.start, $0.end, segments), first: first) ?? nearest($0.start, $0.end, segments) }
         // Słowo w ciszy diaryzacji dalej niż `nearestRadius` od odcinka dziedziczy klucz poprzednika (przodujące — następnika).
@@ -104,7 +108,7 @@ public enum SpeakerLabels {
             if let last = runs.last, last.key == key { runs[runs.count - 1].words = last.words.lowerBound..<(i + 1) }
             else { runs.append((key!, i..<(i + 1))) }
         }
-        while runs.count > 1, let short = runs.firstIndex(where: { $0.words.count < minPartWords }) {
+        while runs.count > 1, let short = runs.firstIndex(where: { $0.words.count < minPart }) {
             let into = short > 0 ? short - 1 : 1
             runs[into].words = min(runs[into].words.lowerBound, runs[short].words.lowerBound)..<max(runs[into].words.upperBound, runs[short].words.upperBound)
             runs.remove(at: short)
@@ -118,9 +122,12 @@ public enum SpeakerLabels {
         }
         guard runs.count > 1 else { return [] }
         let tokens = u.text.split(separator: " ").map(String.init)
-        let steps = TokenAlign.align(u.words.map { TokenAlign.key($0.text) }, tokens.map(TokenAlign.key))
+        // Jednostka (słowo albo segment) → jej tokeny; `offsets[i]` = indeks pierwszego tokenu jednostki i.
+        let unitTokens = u.words.map { $0.text.split(separator: " ").map { TokenAlign.key(String($0)) } }
+        let offsets = unitTokens.reduce(into: [0]) { $0.append($0.last! + $1.count) }
+        let steps = TokenAlign.align(unitTokens.flatMap { $0 }, tokens.map(TokenAlign.key))
         var cuts = [0]
-        for run in runs.dropFirst() { cuts.append(tokenCut(run.words.lowerBound, steps)) }
+        for run in runs.dropFirst() { cuts.append(tokenCut(offsets[run.words.lowerBound], steps)) }
         cuts.append(tokens.count)
         guard zip(cuts, cuts.dropFirst()).allSatisfy({ $0 < $1 }) else { return [] }
         return runs.enumerated().map { n, run in
