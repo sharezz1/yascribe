@@ -107,11 +107,33 @@ private func labeled(_ us: [Utterance], _ segments: [SpeakerDiarization.Segment]
     #expect(parts[0].part == nil)
 }
 
-@Test func approximateTimingAndMeAreNotSplit() {
-    #expect(labeled([utterance(wordsA + wordsB, approximate: true)]).count == 1)
+@Test func chunkWithoutUnitsAndMeAreNotSplit() {
+    // Cały fragment bez czasów (Merger: `words` puste) — nie ma czego ciąć.
+    let whole = Utterance(speaker: .them, start: 143, end: 163, text: "alfa beta gamma delta", words: [],
+                          approximateTiming: true, languageMismatch: nil)
+    #expect(labeled([whole]).count == 1)
     let me = labeled([utterance(wordsA + wordsB, speaker: .me)])
     #expect(me.count == 1)
     #expect(me[0].speakerKey == nil)
+}
+
+// Voxtral: jednostki to segmenty (zdania) z kilkoma słowami; tniemy na ich granicach, część może mieć jeden segment.
+@Test func segmentTimingSplitsAtSegmentBoundaries() {
+    let segments = [("Alfa beta gamma.", 143.0, 148.6), ("Tak.", 150.0, 151.0), ("Delta, eta theta.", 152.0, 160.0)]
+    let parts = labeled([utterance(segments, approximate: true)])
+    #expect(parts.map(\.speakerKey) == ["A", "B"])
+    #expect(parts.map(\.text) == ["Alfa beta gamma.", "Tak. Delta, eta theta."])
+    #expect(parts.map(\.start) == [143.0, 150.0])
+    #expect(parts.map(\.words.count) == [1, 2])
+    #expect(parts.map(\.approximateTiming) == [true, true])
+}
+
+@Test func singleSegmentPartSplitsAfterCorrection() {
+    // Jeden segment drugiego mówcy wystarcza; korekta zmieniła tekst, cięcie idzie z wyrównania tokenów.
+    let segments = [("alfa beta gamma.", 143.0, 148.6), ("tak", 150.0, 151.0)]
+    let parts = labeled([utterance(segments, text: "Alfa, beta gamma. Tak.", approximate: true)])
+    #expect(parts.map(\.speakerKey) == ["A", "B"])
+    #expect(parts.map(\.text) == ["Alfa, beta gamma.", "Tak."])
 }
 
 @Test func numbersFollowSplit() {
