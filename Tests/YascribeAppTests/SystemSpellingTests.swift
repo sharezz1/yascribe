@@ -17,3 +17,10 @@ import Testing
     #expect(result == true)
     #expect(checks == 3)
 }
+
+@Test func coldCheckerIsNotTakenAsAnswer() {
+    #expect(SystemSpelling.probed("Rokm", misspelled: { _ in false }) == nil)
+    let warm: (String) -> Bool = { $0 == SystemSpelling.probeWord || $0 == "Rokm" }
+    #expect(SystemSpelling.probed("Rokm", misspelled: warm) == true)
+    #expect(SystemSpelling.probed("dom", misspelled: warm) == false)
+}

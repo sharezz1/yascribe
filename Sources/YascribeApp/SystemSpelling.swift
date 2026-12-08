@@ -19,10 +19,15 @@ enum SystemSpelling {
                         .location != NSNotFound
                 }
             }
-            return misspelled(probeWord) ? misspelled(word) : nil
+            return probed(word, misspelled: misspelled)
         }
         if Thread.isMainThread { return answer(attempts: 1, check: check, wait: {}) }
         return answer(check: { DispatchQueue.main.sync(execute: check) }, wait: { Thread.sleep(forTimeInterval: 0.15) })
+    }
+
+    /// Odpowiedź słownika albo `nil`, gdy nie rozpoznaje słowa-sondy (zimny AppleSpell).
+    static func probed(_ word: String, misspelled: (String) -> Bool) -> Bool? {
+        misspelled(probeWord) ? misspelled(word) : nil
     }
 
     /// `check` zwraca `nil`, gdy słownik jeszcze nie odpowiada (nie rozpoznaje `probeWord`). Niedostępny po wszystkich próbach =
