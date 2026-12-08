@@ -270,6 +270,9 @@ struct ContentView: View {
 /// Dolna grupa to druga lista z tym samym wyborem, przypięta `safeAreaInset` (lista nie umie dosunąć wierszy do dołu).
 struct SidebarList: View {
     @Binding var selection: Section
+    @Environment(AppModel.self) private var model
+    /// Migawki podają nagranie podglądowe; w aplikacji `nil` = `model.recording`.
+    var recording: RecordingController?
 
     var body: some View {
         List(selection: $selection) {
@@ -289,16 +292,55 @@ struct SidebarList: View {
             .padding(.vertical, 10)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            List(selection: $selection) {
-                ForEach([Section.presets, .templates, .dictionary, .settings]) { s in
-                    Label(s.title, systemImage: s.symbol).tag(s)
-                        .foregroundStyle(.mnText)
+            VStack(spacing: 0) {
+                let rec = recording ?? model.recording
+                if rec.isRecording { SidebarRecordingCard(rec: rec) }
+                List(selection: $selection) {
+                    ForEach([Section.presets, .templates, .dictionary, .settings]) { s in
+                        Label(s.title, systemImage: s.symbol).tag(s)
+                            .foregroundStyle(.mnText)
+                    }
+                }
+                .scrollContentBackground(.hidden)
+                .scrollDisabled(true)
+                .frame(height: 4 * 28 + 16)
+            }
+        }
+    }
+}
+
+/// Trwające nagranie nad Presets: tytuł wydarzenia, kropka, słupki poziomu jak w pigułce i licznik; klik otwiera notatkę nagrania.
+/// Słupki ruszają się z poziomem dźwięku (bez sztucznej animacji w ciszy, jak w pigułce), przy Reduce Motion bez animacji.
+struct SidebarRecordingCard: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let rec: RecordingController
+
+    var body: some View {
+        let clock = RecordingPanelView.shortClock(rec.elapsed)
+        Button { model.go(to: .forRecording(directory: rec.directory)) } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(rec.eventTitle ?? String(localized: "Recording")).font(.callout.weight(.medium)).lineLimit(1).foregroundStyle(.mnText)
+                HStack(spacing: 8) {
+                    Circle().fill(.mnRecDot).frame(width: 8, height: 8)
+                    LevelBars(fraction: RecordingPanelView.fraction(rec), animated: !reduceMotion)
+                    Spacer(minLength: 0)
+                    Text(clock).font(.callout.weight(.semibold)).monospacedDigit().foregroundStyle(.mnText2)
                 }
             }
-            .scrollContentBackground(.hidden)
-            .scrollDisabled(true)
-            .frame(height: 4 * 28 + 16)
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.mnSunk, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 10)
+        .padding(.bottom, 4)
+        .help("Open note")
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(rec.eventTitle.map { "\($0), \(String(localized: "Recording \(clock)"))" } ?? String(localized: "Recording \(clock)"))
+        .accessibilityHint("Open note")
+        .accessibilityAddTraits(.isButton)
     }
 }
 

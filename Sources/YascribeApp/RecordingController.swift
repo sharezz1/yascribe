@@ -592,7 +592,7 @@ struct RecordingPanelView: View {
 }
 
 /// Siedem słupków 3 pt (makieta `.lvl`): wzór wysokości stały, amplituda z poziomu. Bez animacji przy Reduce Motion.
-private struct LevelBars: View {
+struct LevelBars: View {
     let fraction: Double
     let animated: Bool
     private static let profile: [CGFloat] = [6, 11, 15, 9, 13, 5, 8]

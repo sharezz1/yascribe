@@ -204,6 +204,9 @@ enum Snapshots {
                 try render("sidebar", size: CGSize(width: 210, height: 500), dark: dark, model: model) {
                     SidebarList(selection: .constant(.settings)).listStyle(.sidebar)
                 }
+                try render("sidebar-recording", size: CGSize(width: 210, height: 500), dark: dark, model: model) {
+                    SidebarList(selection: .constant(.meetings), recording: RecordingController.snapshotPreview(elapsed: 123)).listStyle(.sidebar)
+                }
                 try render("sidebar-narrow", size: CGSize(width: 160, height: 500), dark: dark, model: model) {
                     SidebarList(selection: .constant(.meetings)).listStyle(.sidebar)
                 }
