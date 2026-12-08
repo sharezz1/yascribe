@@ -131,7 +131,7 @@ struct MeetingDetailView: View {
             .padding(.horizontal, 28).padding(.top, 24)
             .frame(maxWidth: .infinity, alignment: .top)
 
-            ScrollPage(640, showsIndicators: false) {
+            ScrollPage(listWidth, showsIndicators: false) {
                 if isRecording {
                     VStack(alignment: .leading, spacing: 8) {
                         MyNotesTab(state: state, item: item)
@@ -152,7 +152,7 @@ struct MeetingDetailView: View {
                     PlayerBar(clock: playback.clock, isPlaying: playback.isPlaying, duration: list.duration,
                               onToggle: { togglePlayback(list) }, onSeek: { seek($0, list) })
                         .padding(.horizontal, 28)
-                        .frame(maxWidth: 640)
+                        .frame(maxWidth: listWidth)
                         .padding(.bottom, bottomInset + 10)
                 }
             }
@@ -181,6 +181,8 @@ struct MeetingDetailView: View {
 
     /// Notatki są → Summary; jest transkrypt → Transcript; inaczej My notes.
     private var defaultTab: MeetingTab { Self.defaultTab(for: item) }
+    /// Transkrypt ma trzy kolumny (czas, mówca, tekst), więc szerzej niż notatka (640 pt, ~75 znaków); nagłówek zostaje przy 640.
+    private var listWidth: CGFloat { !isRecording && (state.tab ?? defaultTab) == .transcript ? 820 : 640 }
 
     private func tabRow(compact: Bool) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -510,7 +512,7 @@ struct UtteranceRow: View {
             }
             .font(.system(size: 13, weight: .semibold))
             .foregroundStyle(speakerColor)
-            .frame(width: 90, alignment: .leading)
+            .frame(width: 130, alignment: .leading)
             VStack(alignment: .leading, spacing: 6) {
                 if let draft {
                     editor(draft)
