@@ -172,6 +172,8 @@ final class AppModel {
     @ObservationIgnored private var suggestionsWork: Task<[AliasSuggestion], Never>?
     /// Publikacja ostatniego przeliczenia (testy czekają na nią zamiast na czas).
     @ObservationIgnored private(set) var suggestionsPublish: Task<Void, Never>?
+    /// Sprawdzanie pisowni dla sugestii; testy podmieniają, bo zimny `AppleSpell` zgłasza każde słowo jako poprawne.
+    @ObservationIgnored var isMisspelled: @Sendable (String) -> Bool = SystemSpelling.isMisspelled
     private struct SuggestionsInput: Equatable { var sessions: [[String]]; var dictionary: UserDictionary; var fillers: [String] }
     /// Reguły skompilowane raz na wersję słownika. Obserwowane: zmiana słownika odświeża otwarte widoki transkryptu.
     private(set) var replacementRules = ReplacementRules(UserDictionary())
@@ -674,12 +676,13 @@ final class AppModel {
         let generation = suggestionsGeneration
         suggestionsWork?.cancel() // zastąpione przeliczenie przerywa się przy następnej sesji (`Task.isCancelled` w `find`)
         guard (!sources.isEmpty && !dictionary.terms.isEmpty) || !pairs.isEmpty else { suggestionsWork = nil; aliasSuggestions = []; return }
+        let isMisspelled = isMisspelled
         let work = Task.detached(priority: .utility) {
             // Słownik systemowy przez główny wątek (SystemSpelling), więc tylko dla grup po progu i raz na słowo.
             var common: [String: Bool] = [:]
             return AliasSuggestions.find(in: sources, dictionary: dictionary, dismissed: [], fillerWords: fillers, edits: pairs) { word in
                 if let known = common[word] { return known }
-                let known = !SystemSpelling.isMisspelled(word)
+                let known = !isMisspelled(word)
                 common[word] = known
                 return known
             }

@@ -17,6 +17,7 @@ private func u(_ text: String) -> Utterance {
         let previous = getenv("YASCRIBE_DATA_DIR").map { String(cString: $0) }
         setenv("YASCRIBE_DATA_DIR", root.path, 1)
         let model = AppModel()
+        model.isMisspelled = { _ in true } // bez NSSpellChecker: zimny AppleSpell uznaje każde słowo za poprawne
         if let previous { setenv("YASCRIBE_DATA_DIR", previous, 1) } else { unsetenv("YASCRIBE_DATA_DIR") }
         return model
     }

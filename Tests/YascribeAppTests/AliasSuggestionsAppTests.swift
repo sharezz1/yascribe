@@ -20,6 +20,7 @@ private func u(_ text: String) -> Utterance {
         let previous = getenv("YASCRIBE_DATA_DIR").map { String(cString: $0) }
         setenv("YASCRIBE_DATA_DIR", root.path, 1)
         let model = AppModel()
+        model.isMisspelled = { _ in true } // bez NSSpellChecker: zimny AppleSpell uznaje „Rokm” za słowo i sugestia znika
         if let previous { setenv("YASCRIBE_DATA_DIR", previous, 1) } else { unsetenv("YASCRIBE_DATA_DIR") }
         var item = SessionItem(url: root.appendingPathComponent("s1"), summary: nil, startedAt: Date(),
                                transcript: Transcript(utterances: [u("w Rokmie"), u("Rokma tu")], failedChunks: []), progress: nil)
