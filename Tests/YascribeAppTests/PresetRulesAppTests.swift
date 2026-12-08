@@ -56,3 +56,27 @@ import YascribeProviders
     model.movePreset(c.id, by: 5)
     #expect(model.presets.presets.map(\.id) == [a.id, b.id, c.id])
 }
+
+@Test @MainActor func deletePresetMovesDefaultAndKeepsTheLastOne() throws {
+    let (model, data) = makeModel()
+    defer { try? FileManager.default.removeItem(at: data) }
+
+    let asr = RoleAssignment(providerID: UUID(), model: "m")
+    let a = Preset(name: "A", language: .polish, asr: asr)
+    let b = Preset(name: "B", language: .polish, asr: asr)
+    model.presets.presets = [a, b]
+    model.settings.defaultPresetID = a.id
+    model.chooseManually(a.id)
+
+    #expect(model.deletePreset(a.id) == nil)
+    #expect(model.presets.presets.map(\.id) == [b.id])
+    #expect(model.settings.defaultPresetID == b.id)
+    #expect(model.activePresetID == nil)
+    #expect(model.activePreset?.id == b.id)
+    // Zapisane na dysk, nie tylko w pamięci.
+    let saved = try JSONFile.load(PresetsFile.self, from: model.paths.presets, default: PresetsFile())
+    #expect(saved.presets.map(\.id) == [b.id])
+
+    #expect(model.deletePreset(b.id) != nil)
+    #expect(model.presets.presets.map(\.id) == [b.id])
+}

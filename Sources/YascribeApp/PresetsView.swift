@@ -8,6 +8,7 @@ final class PresetEditorState: ObservableObject {
     /// Zapisana wersja edytowanego presetu; `nil` = nowy, jeszcze niezapisany.
     @Published var original: Preset?
     @Published var error: String?
+    @Published var confirmingDelete = false
 
     init(draft: Preset? = nil, original: Preset? = nil) {
         self.draft = draft
@@ -20,7 +21,7 @@ final class PresetEditorState: ObservableObject {
     func select(_ p: Preset?) { draft = p; original = p; error = nil }
     func startNew() { draft = Preset(name: String(localized: "New preset"), language: nil, asr: nil); original = nil; error = nil }
     /// Zamyka okno bez zapisu; nowy, niezapisany preset znika razem z oknem.
-    func close() { draft = nil; original = nil; error = nil }
+    func close() { draft = nil; original = nil; error = nil; confirmingDelete = false }
 }
 
 /// Presety (faza 2.1 „okna", wzorzec Dictionary): lista w karcie, klik w wiersz otwiera okno edycji.
@@ -62,7 +63,7 @@ struct PresetsView: View {
         .contentBackground()
         .navigationTitle("Presets")
         .dismissibleSheet(isPresented: Binding(get: { state.draft != nil }, set: { if !$0 { state.close() } }), onDismiss: { state.close() }) {
-            PresetSheet(state: state) { save() }
+            PresetSheet(state: state, onSave: { save() }, onDelete: { delete() })
         }
     }
 
@@ -78,19 +79,34 @@ struct PresetsView: View {
         state.error = state.draft.flatMap { model.savePreset($0) }
         if state.error == nil { state.close() }
     }
+
+    private func delete() {
+        guard let p = state.original else { return }
+        state.error = model.deletePreset(p.id)
+        if state.error == nil { state.close() }
+    }
 }
 
 /// Okno edycji presetu; renderowalne samodzielnie (migawki: `ImageRenderer`/`NSHostingView` nie łapią `.sheet`).
 struct PresetSheet: View {
     @ObservedObject var state: PresetEditorState
     var onSave: () -> Void
+    var onDelete: () -> Void = {}
 
     var body: some View {
         EditorSheet(title: state.isNew ? String(localized: "New preset") : String(localized: "Edit preset"), dirty: state.isDirty, error: state.error,
                     onCancel: { state.close() }, onSave: onSave) {
-            EmptyView()
+            if !state.isNew {
+                Button("Delete preset…", role: .destructive) { state.confirmingDelete = true }.buttonStyle(.pill)
+            }
         } content: {
             PresetForm(state: state)
+        }
+        // Jak w szablonach: dialog wisi na oknie, nie na liście pod nim.
+        .confirmationDialog("Delete “\(state.original?.name ?? String(localized: "this preset"))”?", isPresented: $state.confirmingDelete) {
+            Button("Delete preset", role: .destructive, action: onDelete)
+        } message: {
+            Text("Recorded meetings keep their transcripts and notes.")
         }
     }
 }
